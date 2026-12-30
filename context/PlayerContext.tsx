@@ -488,6 +488,7 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
     if (state === window.YT.PlayerState.PLAYING) {
       shouldKeepPlayingRef.current = true;
       bgResumeAttemptsRef.current = 0;
+      errorSkipCountRef.current = 0;
       setIsPlaying(true);
       setIsBuffering(false);
       setPlaybackError(null);
@@ -524,19 +525,28 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
     }
   }, [playNext, pollTime]);
 
+  const errorSkipCountRef = useRef(0);
+
   const onPlayerError = useCallback((event: any) => {
     setIsBuffering(false);
     setIsPlaying(false);
     clearInterval(timePollerRef.current);
     const code = Number(event?.data);
     if (code === 101 || code === 150) {
-      setPlaybackError('This track is restricted from embedded playback. Skipping to next track.');
+      setPlaybackError('This track is restricted from embedded playback. Skipping...');
     } else if (code === 100) {
-      setPlaybackError('This track was removed or is unavailable.');
+      setPlaybackError('This track is unavailable. Skipping...');
     } else {
-      setPlaybackError('Playback error occurred. Please try another track.');
+      setPlaybackError('Playback error occurred. Skipping...');
     }
-  }, []); 
+
+    if (playlistRef.current.length > 1 && errorSkipCountRef.current < 3) {
+      errorSkipCountRef.current += 1;
+      window.setTimeout(() => {
+        playNext(false);
+      }, 1400);
+    }
+  }, [playNext]); 
 
   const onPlayerStateChangeRef = useRef(onPlayerStateChange);
   useEffect(() => {
@@ -891,7 +901,7 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
     if (!player || !isPlayerReady) return;
 
     const playerState = player.getPlayerState();
-    if (playerState === window.YT.PlayerState.PLAYING) {
+    if (playerState === window.YT.PlayerState.PLAYING || playerState === window.YT.PlayerState.BUFFERING) {
       shouldKeepPlayingRef.current = false;
       player.pauseVideo();
     } else {

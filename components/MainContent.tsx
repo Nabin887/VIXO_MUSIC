@@ -474,10 +474,10 @@ const MainContent: React.FC<MainContentProps> = ({
   };
 
   return (
-    <main className="flex-grow overflow-y-auto bg-[radial-gradient(circle_at_top_left,rgba(17,39,63,0.55),transparent_28%),var(--ruby-bg)] relative flex flex-col h-full">
+    <main className="flex-grow overflow-hidden bg-[radial-gradient(circle_at_top_left,rgba(17,39,63,0.55),transparent_28%),var(--ruby-bg)] relative flex flex-col h-full">
       <TopBar activeView={activeView} setActiveView={setActiveView} />
 
-      <div className="flex-1 overflow-y-auto no-scrollbar">
+      <div className="flex-1 overflow-y-auto no-scrollbar" style={{ WebkitOverflowScrolling: 'touch' }}>
         {activeView === 'home' && renderHomeScreen()}
         
         {activeView === 'search' && (

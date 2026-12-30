@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import SongList from './SongList';
 import { Song } from '../types';
 import { searchSongs } from '../services/youtubeService';
+import { searchAudiusTracks } from '../services/audiusService';
 import { usePlayer } from '../hooks/usePlayer';
 import { ICON_ARROW_LEFT, ICON_PLAY, ICON_SEARCH } from '../constants';
 import { makeEntityId } from '../utils/mediaType';
@@ -17,7 +18,7 @@ const useDebounce = (value: string, delay: number) => {
   return debouncedValue;
 };
 
-type FilterTab = 'all' | 'songs' | 'artists' | 'albums';
+type FilterTab = 'all' | 'songs' | 'bgaudio' | 'artists' | 'albums';
 
 interface SearchPageProps {
   query?: string;
@@ -108,6 +109,7 @@ const SearchPage: React.FC<SearchPageProps> = ({ query = '', setQuery }) => {
     isPlaylistSaved,
   } = usePlayer();
   const [results, setResults] = useState<Song[]>([]);
+  const [bgAudioResults, setBgAudioResults] = useState<Song[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
@@ -139,15 +141,21 @@ const SearchPage: React.FC<SearchPageProps> = ({ query = '', setQuery }) => {
 
     if (!debouncedQuery.trim()) {
       setResults([]);
+      setBgAudioResults([]);
       setIsSearching(false);
       return;
     }
 
     let cancelled = false;
     setIsSearching(true);
-    searchSongs(debouncedQuery)
-      .then((songs) => {
-        if (!cancelled) setResults(songs);
+    Promise.all([
+      searchSongs(debouncedQuery),
+      searchAudiusTracks(debouncedQuery, 12),
+    ])
+      .then(([songs, audiusSongs]) => {
+        if (cancelled) return;
+        setResults(songs);
+        setBgAudioResults(audiusSongs);
       })
       .catch(console.error)
       .finally(() => {
@@ -642,6 +650,29 @@ const SearchPage: React.FC<SearchPageProps> = ({ query = '', setQuery }) => {
       );
     }
 
+    // Background Audio (MP3) tab
+    if (activeTab === 'bgaudio') {
+      return (
+        <div className="rounded-3xl border border-[var(--ruby-border)] bg-[var(--ruby-panel)] p-3 md:p-5 space-y-3">
+          <div className="px-1">
+            <p className="text-[#28e978] uppercase tracking-[0.2em] text-[10px] font-semibold">
+              Screen-Off &amp; Minimized Ready
+            </p>
+            <h2 className="text-lg font-bold text-white">
+              Background Audio ({bgAudioResults.length})
+            </h2>
+          </div>
+          {bgAudioResults.length === 0 ? (
+            <p className="text-center text-[#8ca6c0] text-sm py-8">
+              No background MP3 tracks found for &ldquo;{debouncedQuery}&rdquo;.
+            </p>
+          ) : (
+            <SongList songs={bgAudioResults} />
+          )}
+        </div>
+      );
+    }
+
     // Songs tab (kept unchanged)
     return (
       <div className="rounded-3xl overflow-hidden p-3 bg-[var(--ruby-panel)] border border-[var(--ruby-border)]">
@@ -685,12 +716,14 @@ const SearchPage: React.FC<SearchPageProps> = ({ query = '', setQuery }) => {
           {query.trim()
             ? [
                 pill('songs', `Songs (${results.length})`),
+                pill('bgaudio', `BG Audio (${bgAudioResults.length})`),
                 pill('artists', `Artists (${artistGroups.length})`),
                 pill('albums', `Albums (${albumGroups.length})`),
               ]
             : [
                 pill('all', 'All'),
                 pill('songs', 'Songs'),
+                pill('bgaudio', 'BG Audio'),
                 pill('artists', 'Artists'),
                 pill('albums', 'Albums'),
               ]}

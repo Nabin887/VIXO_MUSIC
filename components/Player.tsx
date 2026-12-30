@@ -169,87 +169,112 @@ const Player: React.FC = () => {
     await handleCopyTrackLink();
   };
 
+  useEffect(() => {
+    if (sleepTimer === 'Off') return;
+    const minutes = sleepTimer === '15m' ? 15 : sleepTimer === '30m' ? 30 : 45;
+    const timer = window.setTimeout(() => {
+      if (isPlaying) togglePlayPause();
+      setSleepTimer('Off');
+    }, minutes * 60 * 1000);
+    return () => window.clearTimeout(timer);
+  }, [sleepTimer]);
+
   if (isPlayerExpanded) {
     return (
-      <div className="fixed inset-0 z-[100] bg-[#030710] text-white flex flex-col p-6 md:p-8 overflow-y-auto will-change-transform">
-        <div className="pointer-events-none absolute -top-20 -right-10 w-72 h-72 bg-cyan-500/10 rounded-full blur-3xl" />
-        <div className="pointer-events-none absolute bottom-20 -left-10 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl" />
-        <div className="flex items-center justify-between text-[#a9b6c7] mb-5">
-          <button onClick={togglePlayerExpansion} className="p-2 -ml-2 hover:text-white">
+      <div className="fixed inset-0 z-[100] bg-[#030710] text-white flex flex-col px-5 py-5 md:px-8 md:py-7 overflow-y-auto">
+        <div className="pointer-events-none fixed -top-20 -right-10 w-72 h-72 bg-cyan-500/10 rounded-full blur-3xl" />
+        <div className="pointer-events-none fixed bottom-20 -left-10 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl" />
+        <div className="relative z-10 w-full max-w-[440px] mx-auto flex items-center justify-between text-[#a9b6c7] mb-5">
+          <button onClick={togglePlayerExpansion} className="p-2 -ml-2 hover:text-white rounded-full" aria-label="Minimize player">
             {ICON_CHEVRON_DOWN}
           </button>
-          <p className="text-sm uppercase tracking-[0.2em] font-bold text-[#c4d3e3]">Now Playing</p>
-          <button onClick={saveDownloadedTrack} className="p-2 -mr-2 hover:text-white" title="Download track">
+          <p className="text-xs uppercase tracking-[0.22em] font-bold text-[#c4d3e3]">Now Playing</p>
+          <button onClick={saveDownloadedTrack} className="p-2 -mr-2 hover:text-white rounded-full" title={currentSong.downloadUrl ? 'Download MP3' : 'Save / Share'}>
             {ICON_DOWNLOAD}
           </button>
         </div>
 
-        <div className="w-full max-w-[460px] mx-auto">
-          <div className="w-full rounded-2xl overflow-hidden bg-black border border-white/5 shadow-[0_16px_50px_rgba(0,0,0,0.45)] transition-transform duration-500 hover:scale-[1.01]">
-            <img src={currentSong.albumArtUrl} alt={currentSong.title} className="w-full aspect-square object-cover" />
+        <div className="relative z-10 w-full max-w-[440px] mx-auto pb-8">
+          <div className="w-full rounded-2xl overflow-hidden bg-[#0b1929] border border-white/10 shadow-[0_18px_48px_rgba(0,0,0,0.42)]">
+            <img
+              src={currentSong.albumArtUrl}
+              alt={currentSong.title}
+              className={`w-full object-cover ${currentSong.audioUrl ? 'aspect-square max-h-[38vh]' : 'aspect-video max-h-[36vh]'}`}
+            />
           </div>
 
-          <div className="mt-6">
-            <h2 className="text-xl md:text-[26px] font-bold tracking-tight truncate">{currentSong.title}</h2>
-            <p className="text-[#9ca7b8] text-sm md:text-base font-medium mt-1 truncate">{currentSong.artist}</p>
+          <div className="mt-5">
+            <h2 className="text-[20px] md:text-[24px] font-bold tracking-tight leading-snug line-clamp-2">
+              {currentSong.title}
+            </h2>
+            <p className="text-[#9ca7b8] text-sm md:text-[15px] font-medium mt-1 truncate">
+              {currentSong.artist}
+            </p>
             {playbackError && (
-              <p className="mt-2 text-xs text-red-200 bg-red-500/15 border border-red-400/40 rounded-lg px-3 py-1.5">
+              <p className="mt-2.5 text-xs text-red-200 bg-red-500/15 border border-red-400/40 rounded-lg px-3 py-1.5">
                 {playbackError}
               </p>
             )}
             {isBuffering && !playbackError && (
-              <p className="mt-2 text-xs text-[#63e1f6]">Buffering track...</p>
+              <p className="mt-2.5 text-xs text-[#63e1f6]">Buffering track...</p>
             )}
           </div>
 
-          <div className="mt-6">
-            <div className="h-[6px] bg-white/15 rounded-full overflow-hidden">
-              <div className="h-full bg-white rounded-full transition-all duration-300 shadow-[0_0_16px_rgba(255,255,255,0.35)]" style={{ width: `${progress}%` }} />
+          <div className="mt-5">
+            <div className="relative h-6 flex items-center">
+              <div className="w-full h-[5px] bg-white/15 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-white rounded-full transition-[width] duration-200"
+                  style={{ width: `${Math.min(Math.max(progress, 0), 100)}%` }}
+                />
+              </div>
+              <input
+                type="range"
+                min="0"
+                max={duration || 0}
+                step="0.5"
+                value={Math.min(currentTime, duration || 0)}
+                onChange={(e) => seek(Number(e.target.value))}
+                aria-label="Seek position"
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              />
             </div>
-            <input
-              type="range"
-              min="0"
-              max={duration || 0}
-              value={currentTime}
-              onInput={(e) => seek(Number((e.target as HTMLInputElement).value))}
-              className="w-full mt-[-6px] opacity-0 cursor-pointer"
-            />
-            <div className="flex justify-between text-[#8f98a8] text-[11px] font-medium tabular-nums mt-2">
+            <div className="flex justify-between text-[#8f98a8] text-[11px] font-semibold tabular-nums mt-0.5">
               <span>{formatTime(currentTime)}</span>
-              <span>{formatTime(duration)}</span>
+              <span>{duration > 0 ? formatTime(duration) : (currentSong.duration || '0:00')}</span>
             </div>
           </div>
 
-          <div className="mt-5 flex items-center justify-between text-[#adb8c9]">
-            <button onClick={toggleShuffle} className={`p-2 transition-all ${isShuffle ? 'text-[#28e978] scale-105' : 'opacity-70 hover:opacity-100 hover:scale-105'}`}>{ICON_SHUFFLE}</button>
-            <button onClick={playPrev} className="p-2 hover:text-white transition-transform hover:scale-110">{React.cloneElement(ICON_PREV as React.ReactElement, { width: 28, height: 28 })}</button>
-            <button onClick={togglePlayPause} className="w-16 h-16 rounded-full bg-white text-black flex items-center justify-center shadow-[0_12px_32px_rgba(255,255,255,0.2)] transition-transform hover:scale-105 active:scale-95">
+          <div className="mt-4 flex items-center justify-between text-[#adb8c9]">
+            <button onClick={toggleShuffle} className={`p-2 rounded-full transition-all ${isShuffle ? 'text-[#28e978] scale-105' : 'opacity-75 hover:opacity-100'}`} aria-label="Shuffle">{ICON_SHUFFLE}</button>
+            <button onClick={playPrev} className="p-2 rounded-full hover:text-white active:scale-95 transition" aria-label="Previous">{React.cloneElement(ICON_PREV as React.ReactElement, { width: 26, height: 26 })}</button>
+            <button onClick={togglePlayPause} className="w-16 h-16 rounded-full bg-white text-black flex items-center justify-center shadow-[0_10px_28px_rgba(0,0,0,0.3)] hover:scale-105 active:scale-95 transition" aria-label={isPlaying ? 'Pause' : 'Play'}>
               {isPlaying
-                ? React.cloneElement(ICON_PAUSE as React.ReactElement, { width: 28, height: 28, fill: 'black' })
-                : React.cloneElement(ICON_PLAY as React.ReactElement, { width: 28, height: 28, fill: 'black' })}
+                ? React.cloneElement(ICON_PAUSE as React.ReactElement, { width: 26, height: 26, fill: 'black' })
+                : React.cloneElement(ICON_PLAY as React.ReactElement, { width: 26, height: 26, fill: 'black' })}
             </button>
-            <button onClick={playNext} className="p-2 hover:text-white transition-transform hover:scale-110">{React.cloneElement(ICON_NEXT as React.ReactElement, { width: 28, height: 28 })}</button>
-            <button onClick={toggleRepeat} className={`p-2 transition-all ${repeatMode !== 'off' ? 'text-[#28e978] scale-105' : 'opacity-70 hover:opacity-100 hover:scale-105'}`}>
+            <button onClick={playNext} className="p-2 rounded-full hover:text-white active:scale-95 transition" aria-label="Next">{React.cloneElement(ICON_NEXT as React.ReactElement, { width: 26, height: 26 })}</button>
+            <button onClick={toggleRepeat} className={`p-2 rounded-full transition-all ${repeatMode !== 'off' ? 'text-[#28e978] scale-105' : 'opacity-75 hover:opacity-100'}`} aria-label="Repeat">
               {repeatMode === 'one' ? ICON_REPEAT_ONE : ICON_REPEAT}
             </button>
           </div>
 
-          <div className="mt-8 flex flex-wrap gap-2">
+          <div className="mt-6 flex flex-wrap gap-2">
             <button
               onClick={() => openAddToPlaylistModal(currentSong)}
-              className="px-4 py-2 rounded-lg text-sm border bg-[#28e978]/15 border-[#28e978]/50 text-[#72ffae] font-medium"
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold border bg-[#28e978]/15 border-[#28e978]/50 text-[#72ffae]"
             >
               + Add to Playlist
             </button>
             <button
               onClick={saveDownloadedTrack}
-              className="px-4 py-2 rounded-lg text-sm border bg-white/10 border-white/10"
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold border bg-white/10 border-white/10"
             >
               {currentSong.downloadUrl || currentSong.previewUrl ? 'Download MP3' : 'Save / Share'}
             </button>
             <button
               onClick={() => setShowLyrics((prev) => !prev)}
-              className={`px-4 py-2 rounded-lg text-sm border ${showLyrics ? 'bg-[#1f2937] border-[#4b5563]' : 'bg-white/10 border-white/10'}`}
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold border ${showLyrics ? 'bg-[#1f2937] border-[#4b5563] text-white' : 'bg-white/10 border-white/10'}`}
             >
               {showLyrics ? 'Hide Lyrics' : 'Show Lyrics'}
             </button>
@@ -257,7 +282,7 @@ const Player: React.FC = () => {
               <button
                 key={option}
                 onClick={() => setSleepTimer(option)}
-                className={`px-4 py-2 rounded-lg text-sm border ${sleepTimer === option ? 'bg-[#374151] border-[#6b7280]' : 'bg-white/10 border-white/10 text-[#c2ccd8]'}`}
+                className={`px-3 py-2 rounded-xl text-xs font-semibold border ${sleepTimer === option ? 'bg-[#28e978]/20 border-[#28e978]/60 text-[#7dffb3]' : 'bg-white/10 border-white/10 text-[#c2ccd8]'}`}
               >
                 {option}
               </button>

@@ -53,13 +53,21 @@ export const getAudiusTrending = async (limit = 12): Promise<Song[]> => {
   const timer = window.setTimeout(() => controller.abort(), 8000);
   try {
     const response = await fetch(
-      `${AUDIUS_API_BASE}/tracks/trending?app_name=${APP_NAME}&limit=${Math.min(Math.max(limit, 1), 25)}`,
+      `${AUDIUS_API_BASE}/tracks/trending?app_name=${APP_NAME}&limit=25`,
       { signal: controller.signal }
     );
     if (!response.ok) return [];
     const json = await response.json();
     const list = Array.isArray(json?.data) ? json.data : [];
-    return list.map(mapAudiusTrackToSong).filter((song): song is Song => song !== null);
+    const songsOnly = list.filter((track: any) => {
+      const secs = Number(track?.duration || 0);
+      return secs > 30 && secs <= 15 * 60;
+    });
+    const source = songsOnly.length >= 4 ? songsOnly : list;
+    return source
+      .map(mapAudiusTrackToSong)
+      .filter((song): song is Song => song !== null)
+      .slice(0, Math.min(Math.max(limit, 1), 25));
   } catch {
     return [];
   } finally {

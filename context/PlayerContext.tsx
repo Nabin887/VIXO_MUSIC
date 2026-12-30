@@ -773,8 +773,21 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
   }, [currentSong?.id]);
 
   useEffect(() => {
-    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
-    navigator.mediaSession.playbackState = currentSong ? (isPlaying ? 'playing' : 'paused') : 'none';
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+      navigator.mediaSession.playbackState = currentSong ? (isPlaying ? 'playing' : 'paused') : 'none';
+    }
+    const androidBridge = typeof window !== 'undefined' ? (window as any).VixoAndroid : undefined;
+    if (androidBridge && typeof androidBridge.setPlaybackState === 'function') {
+      try {
+        androidBridge.setPlaybackState(
+          Boolean(currentSong && isPlaying),
+          currentSong?.title || 'VIXO MUSIC',
+          currentSong?.artist || 'Playing in background'
+        );
+      } catch {
+        // Ignore bridge failures
+      }
+    }
   }, [currentSong?.id, isPlaying]);
 
   useEffect(() => {

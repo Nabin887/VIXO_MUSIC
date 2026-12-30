@@ -1,0 +1,9 @@
+{
+  "appId": "com.vixomusic.app",
+  "appName": "VIXO MUSIC",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#040b17"
+  }
+}

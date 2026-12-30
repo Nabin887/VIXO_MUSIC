@@ -1,4 +1,4 @@
-﻿
+
 import React, { useState } from 'react';
 import { usePlayer } from '../hooks/usePlayer';
 import { useAuth } from '../context/AuthContext';

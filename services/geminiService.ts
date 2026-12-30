@@ -1,6 +1,7 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { Song, LyricLine } from "../types";
 import { inferMediaType } from "../utils/mediaType";
+import { getApiUrl } from "../utils/apiUrl";
 
 const envApiKey =
   (typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_GEMINI_API_KEY) ||
@@ -178,7 +179,7 @@ export const getLyrics = async (song: Song): Promise<LyricLine[]> => {
   //    return 200 { lyrics: null } instead of noisy browser 404 console errors.
   try {
     const response = await fetch(
-      `/api/lyrics?artist=${encodeURIComponent(song.artist)}&title=${encodeURIComponent(song.title)}`
+      getApiUrl(`/api/lyrics?artist=${encodeURIComponent(song.artist)}&title=${encodeURIComponent(song.title)}`)
     );
     if (response.ok) {
       const contentType = response.headers.get('content-type') || '';

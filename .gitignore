@@ -27,7 +27,14 @@ dist-ssr
 *.pem
 android/local.properties
 android/app/build
+android/build
 android/.gradle
+*.apk
+*.aab
+# Code Citations.md
+.env.example
+server/.env.example
+metadata.json
 
 # Editor & OS files
 .vscode/*

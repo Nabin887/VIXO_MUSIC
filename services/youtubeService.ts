@@ -1,5 +1,6 @@
 
 import { PodcastChannel, Song } from '../types';
+import { getApiUrl } from '../utils/apiUrl';
 
 // Keep the key out of source control. Search still works through the local
 // catalog/browser fallback when a YouTube key is not configured or is over quota.
@@ -172,7 +173,7 @@ const mapYoutubeItemToSong = (searchItem: any, videoDetailsMap: any): Song | nul
 // Server-side fallback for cases where the Data API key is unavailable,
 // expired, restricted, or over quota. YouTube rejects browser CORS preflights.
 const searchYoutubeFallback = async (query: string, maxResults: number): Promise<Song[]> => {
-  const response = await fetch(`/api/search?q=${encodeURIComponent(query)}&limit=${maxResults}`);
+  const response = await fetch(getApiUrl(`/api/search?q=${encodeURIComponent(query)}&limit=${maxResults}`));
   /*
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

@@ -7,6 +7,7 @@ export async function handler(event) {
   const headers = {
     'Content-Type': 'application/json; charset=utf-8',
     'X-Content-Type-Options': 'nosniff',
+    'Access-Control-Allow-Origin': '*',
     'Cache-Control': 'public, max-age=120',
   };
 

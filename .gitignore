@@ -31,7 +31,9 @@ android/build
 android/.gradle
 *.apk
 *.aab
-# Code Citations.md
+\# Code Citations.md
+.netlify
+VIXO_MUSIC
 .env.example
 server/.env.example
 metadata.json

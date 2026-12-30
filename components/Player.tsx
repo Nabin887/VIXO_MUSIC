@@ -171,9 +171,9 @@ const Player: React.FC = () => {
 
   if (isPlayerExpanded) {
     return (
-      <div className="fixed inset-0 z-[100] bg-[#030710] text-white flex flex-col p-6 md:p-8 overflow-y-auto">
-        <div className="pointer-events-none absolute -top-20 -right-10 w-72 h-72 bg-cyan-500/10 rounded-full blur-3xl animate-pulse" />
-        <div className="pointer-events-none absolute bottom-20 -left-10 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl animate-pulse" />
+      <div className="fixed inset-0 z-[100] bg-[#030710] text-white flex flex-col p-6 md:p-8 overflow-y-auto will-change-transform">
+        <div className="pointer-events-none absolute -top-20 -right-10 w-72 h-72 bg-cyan-500/10 rounded-full blur-3xl" />
+        <div className="pointer-events-none absolute bottom-20 -left-10 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl" />
         <div className="flex items-center justify-between text-[#a9b6c7] mb-5">
           <button onClick={togglePlayerExpansion} className="p-2 -ml-2 hover:text-white">
             {ICON_CHEVRON_DOWN}

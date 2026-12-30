@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { memo, useState } from 'react';
 import { Song } from '../types';
 import { usePlayer } from '../hooks/usePlayer';
 import { ICON_PLAY } from '../constants';
@@ -53,6 +53,8 @@ const SongItem: React.FC<SongItemProps> = ({ song, index, playlist }) => {
         <img
           src={song.albumArtUrl}
           alt={song.title}
+          loading="lazy"
+          decoding="async"
           className="w-10 h-10 rounded-lg bg-[#0d1f33] object-cover shrink-0"
         />
         <div className="min-w-0 flex-1 overflow-hidden">
@@ -107,4 +109,4 @@ const SongItem: React.FC<SongItemProps> = ({ song, index, playlist }) => {
   );
 };
 
-export default SongItem;
+export default memo(SongItem);

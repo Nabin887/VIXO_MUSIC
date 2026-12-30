@@ -102,6 +102,8 @@ const MediaShelf: React.FC<{
               <img
                 src={item.albumArtUrl}
                 alt={item.title}
+                loading="lazy"
+                decoding="async"
                 className="w-full aspect-video object-cover group-hover:scale-[1.03] transition-transform duration-300"
               />
               {badgeText && (

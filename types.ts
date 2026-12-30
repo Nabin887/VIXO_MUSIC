@@ -11,6 +11,9 @@ export interface Song {
   channelAvatarUrl?: string;
   duration: string; 
   previewUrl: string | null;
+  audioUrl?: string;
+  downloadUrl?: string;
+  source?: 'youtube' | 'audius' | 'local';
   lyrics?: string;
   mediaType?: MediaType;
 }

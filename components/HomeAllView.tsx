@@ -6,6 +6,7 @@ import { TOP_PODCAST_CHANNELS } from '../services/youtubeService';
 
 interface HomeAllViewProps {
   latestMusic: Song[];
+  bgAudioTracks?: Song[];
   podcasts: Song[];
   audiobooks: Song[];
   isLoading: boolean;
@@ -141,6 +142,7 @@ const MediaShelf: React.FC<{
 
 const HomeAllView: React.FC<HomeAllViewProps> = ({
   latestMusic,
+  bgAudioTracks = [],
   podcasts,
   audiobooks,
   isLoading,
@@ -281,6 +283,19 @@ const HomeAllView: React.FC<HomeAllViewProps> = ({
           ))}
         </div>
       </div>
+
+      {/* True Background Audio Shelf (MP3 / Screen-Off Ready) */}
+      {bgAudioTracks.length > 0 && (
+        <MediaShelf
+          eyebrow="Screen-Off & Minimized Ready"
+          title="Background Audio Mix"
+          items={bgAudioTracks}
+          isLoading={isLoading}
+          onShowAll={() => onOpenTab('music')}
+          onPlay={playSong}
+          badgeText="BG Audio"
+        />
+      )}
 
       {/* Latest & Trending Music Shelf */}
       <MediaShelf

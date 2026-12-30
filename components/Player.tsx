@@ -123,16 +123,17 @@ const Player: React.FC = () => {
 
     // Only trigger a file download when there is a real direct audio file URL.
     // Never generate a broken .m3u text file for streamed YouTube tracks.
-    if (currentSong.previewUrl && /^https?:\/\//i.test(currentSong.previewUrl)) {
+    const realDownloadUrl = currentSong.downloadUrl || currentSong.previewUrl;
+    if (realDownloadUrl && /^https?:\/\//i.test(realDownloadUrl)) {
       const link = document.createElement('a');
-      link.href = currentSong.previewUrl;
+      link.href = realDownloadUrl;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.download = `${currentSong.title.replace(/[\\/:*?"<>|]/g, '_')}.mp3`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      setSaveNotice('Opening audio file download...');
+      setSaveNotice('Starting MP3 download...');
       window.setTimeout(() => setSaveNotice(''), 2500);
       return;
     }
@@ -244,7 +245,7 @@ const Player: React.FC = () => {
               onClick={saveDownloadedTrack}
               className="px-4 py-2 rounded-lg text-sm border bg-white/10 border-white/10"
             >
-              Save / Share
+              {currentSong.downloadUrl || currentSong.previewUrl ? 'Download MP3' : 'Save / Share'}
             </button>
             <button
               onClick={() => setShowLyrics((prev) => !prev)}
@@ -279,10 +280,15 @@ const Player: React.FC = () => {
               </div>
             </div>
           )}
-          {typeof navigator !== 'undefined' && 'mediaSession' in navigator && (
-            <p className="mt-4 text-[11px] text-[#7ea79b] flex items-center gap-1.5">
+          {currentSong.audioUrl ? (
+            <p className="mt-4 text-[11px] text-[#7dffb3] flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-[#28e978] inline-block" />
-              Background media controls active when minimized
+              True Background Audio active — keeps playing when minimized or screen-locked
+            </p>
+          ) : (
+            <p className="mt-4 text-[11px] text-[#8eb3d2] flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[#63e1f6] inline-block" />
+              Video stream — use &ldquo;Background Audio Mix&rdquo; or &ldquo;Play Device MP3&rdquo; for screen-off playback on phones
             </p>
           )}
         </div>

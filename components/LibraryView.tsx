@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import SongList from './SongList';
 import { usePlayer } from '../hooks/usePlayer';
-import { MediaType, SavedAlbum, SavedArtist, UserPlaylist } from '../types';
+import { MediaType, SavedAlbum, SavedArtist, Song, UserPlaylist } from '../types';
 import { inferMediaType } from '../utils/mediaType';
 import { ICON_PLAY } from '../constants';
 
@@ -22,7 +22,29 @@ const LibraryView: React.FC = () => {
     savedArtists,
     toggleSaveArtist,
     loadPlaylist,
+    playSong,
   } = usePlayer();
+
+  const localAudioInputRef = useRef<HTMLInputElement>(null);
+  const handleLocalAudioPick = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files || []) as File[];
+    if (files.length === 0) return;
+    const localSongs: Song[] = files.map((file, idx) => ({
+      id: `local-${Date.now()}-${idx}-${file.name}`,
+      videoId: '',
+      title: file.name.replace(/\.[^/.]+$/, ''),
+      artist: 'Device Audio',
+      album: 'Local Files',
+      albumArtUrl: '/vixo-512.png',
+      duration: '—',
+      previewUrl: null,
+      audioUrl: URL.createObjectURL(file),
+      source: 'local',
+      mediaType: 'music',
+    }));
+    playSong(localSongs[0], localSongs);
+    event.target.value = '';
+  };
 
   const [tab, setTab] = useState<LibraryTab>('all');
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all');
@@ -294,12 +316,29 @@ const LibraryView: React.FC = () => {
           </p>
           <h1 className="text-[22px] md:text-[28px] font-bold text-white tracking-tight">Library</h1>
         </div>
-        <button
-          onClick={() => setShowCreateForm((prev) => !prev)}
-          className="rounded-full bg-[#28e978] hover:bg-[#3bf288] text-[#02190c] font-bold px-4 py-2 text-[13px] shadow-[0_6px_20px_rgba(40,233,120,0.25)] transition"
-        >
-          {showCreateForm ? 'Cancel' : '+ Create Playlist'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => localAudioInputRef.current?.click()}
+            className="rounded-full bg-[#16314d] border border-[#63e1f6]/50 hover:border-[#63e1f6] text-[#9defff] font-semibold px-4 py-2 text-[13px] transition"
+            title="Play MP3/M4A files from your device with full background playback"
+          >
+            + Play Device MP3
+          </button>
+          <input
+            ref={localAudioInputRef}
+            type="file"
+            accept="audio/*"
+            multiple
+            onChange={handleLocalAudioPick}
+            className="hidden"
+          />
+          <button
+            onClick={() => setShowCreateForm((prev) => !prev)}
+            className="rounded-full bg-[#28e978] hover:bg-[#3bf288] text-[#02190c] font-bold px-4 py-2 text-[13px] shadow-[0_6px_20px_rgba(40,233,120,0.25)] transition"
+          >
+            {showCreateForm ? 'Cancel' : '+ Create Playlist'}
+          </button>
+        </div>
       </div>
 
       {/* Inline Create Playlist Form */}

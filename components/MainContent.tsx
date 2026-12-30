@@ -23,6 +23,7 @@ import {
   getTopPodcasts,
   searchSongs,
 } from '../services/youtubeService';
+import { getAudiusTrending } from '../services/audiusService';
 
 interface MainContentProps {
   activeView: ViewType;
@@ -55,6 +56,7 @@ const MainContent: React.FC<MainContentProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [homeTab, setHomeTab] = useState<'all' | 'music' | 'podcasts' | 'audiobooks'>('all');
   const [latestMusic, setLatestMusic] = useState<Song[]>([]);
+  const [bgAudioTracks, setBgAudioTracks] = useState<Song[]>([]);
   const [homePodcasts, setHomePodcasts] = useState<Song[]>([]);
   const [homeAudiobooks, setHomeAudiobooks] = useState<Song[]>([]);
   const [isHomeLoading, setIsHomeLoading] = useState(true);
@@ -104,12 +106,14 @@ const MainContent: React.FC<MainContentProps> = ({
       getLatestMusic(16),
       getTopPodcasts('all', 12),
       getPopularAudiobooks('all', 12),
+      getAudiusTrending(12),
     ])
-      .then(([music, pods, books]) => {
+      .then(([music, pods, books, bgAudio]) => {
         if (cancelled) return;
         setLatestMusic(music);
         setHomePodcasts(pods);
         setHomeAudiobooks(books);
+        setBgAudioTracks(bgAudio);
       })
       .finally(() => {
         if (!cancelled) setIsHomeLoading(false);
@@ -203,6 +207,7 @@ const MainContent: React.FC<MainContentProps> = ({
       {homeTab === 'all' ? (
         <HomeAllView
           latestMusic={latestMusic}
+          bgAudioTracks={bgAudioTracks}
           podcasts={homePodcasts}
           audiobooks={homeAudiobooks}
           isLoading={isHomeLoading}

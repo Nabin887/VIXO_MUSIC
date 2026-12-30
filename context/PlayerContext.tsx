@@ -163,6 +163,8 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
   const [playingPreview, setPlayingPreview] = useState<Song | null>(null);
   const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const bgAudioRef = useRef<HTMLAudioElement | null>(null);
+  const activeEngineRef = useRef<'youtube' | 'audio'>('youtube');
   
   const playlistRef = useRef(playlist);
   playlistRef.current = playlist;
@@ -446,12 +448,40 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
       }
       
       const nextSong = playlistRef.current[newIndex];
-      if (nextSong && ytPlayerRef.current && isPlayerReady) {
+      if (!nextSong) return;
+
+      shouldKeepPlayingRef.current = true;
+      bgResumeAttemptsRef.current = 0;
+
+      if (nextSong.audioUrl && bgAudioRef.current) {
+          if (ytPlayerRef.current && typeof ytPlayerRef.current.pauseVideo === 'function') {
+              try { ytPlayerRef.current.pauseVideo(); } catch {}
+          }
+          clearInterval(timePollerRef.current);
+          activeEngineRef.current = 'audio';
+          bgAudioRef.current.src = nextSong.audioUrl;
+          bgAudioRef.current.volume = Math.min(Math.max(volume / 100, 0), 1);
+          setCurrentSongIndex(newIndex);
+          setPlaybackError(null);
+          setIsBuffering(true);
+          addToRecentlyPlayed(nextSong);
+          bgAudioRef.current.play().catch(() => {
+              setIsBuffering(false);
+              setIsPlaying(false);
+              setPlaybackError('Tap Play to start background audio.');
+          });
+      } else if (ytPlayerRef.current && isPlayerReady) {
+          if (bgAudioRef.current) {
+              bgAudioRef.current.pause();
+          }
+          activeEngineRef.current = 'youtube';
           ytPlayerRef.current.loadVideoById(nextSong.videoId);
           setCurrentSongIndex(newIndex);
+          setPlaybackError(null);
+          setIsBuffering(true);
           addToRecentlyPlayed(nextSong);
       }
-  }, [currentSongIndex, isPlayerReady, isShuffle, repeatMode]);
+  }, [currentSongIndex, isPlayerReady, isShuffle, repeatMode, volume]);
   
   const onPlayerStateChange = useCallback((event: any) => {
     const state = event.data;
@@ -589,10 +619,93 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
     };
   }, [isPlayerReady, currentSong?.id, isPlaying]);
   
+  // Persistent HTMLAudioElement for true background playback (Audius MP3 & local device files)
+  useEffect(() => {
+    const audio = new Audio();
+    audio.preload = 'auto';
+    bgAudioRef.current = audio;
+
+    const onPlay = () => {
+      if (activeEngineRef.current !== 'audio') return;
+      setIsPlaying(true);
+      setIsBuffering(false);
+      setPlaybackError(null);
+    };
+    const onPause = () => {
+      if (activeEngineRef.current !== 'audio') return;
+      setIsPlaying(false);
+    };
+    const onWaiting = () => {
+      if (activeEngineRef.current !== 'audio') return;
+      setIsBuffering(true);
+    };
+    const onLoadedMetadata = () => {
+      if (activeEngineRef.current !== 'audio') return;
+      const dur = Number.isFinite(audio.duration) ? audio.duration : 0;
+      durationRef.current = dur;
+      setDuration(dur);
+    };
+    const onTimeUpdate = () => {
+      if (activeEngineRef.current !== 'audio') return;
+      const time = audio.currentTime || 0;
+      const dur = Number.isFinite(audio.duration) ? audio.duration : 0;
+      currentTimeRef.current = time;
+      setCurrentTime(time);
+      if (dur > 0 && Math.abs(dur - durationRef.current) >= 0.5) {
+        durationRef.current = dur;
+        setDuration(dur);
+      }
+      if (typeof navigator !== 'undefined' && 'mediaSession' in navigator && typeof navigator.mediaSession.setPositionState === 'function' && dur > 0) {
+        try {
+          navigator.mediaSession.setPositionState({
+            duration: dur,
+            playbackRate: 1,
+            position: Math.min(Math.max(time, 0), dur),
+          });
+        } catch {}
+      }
+    };
+    const onEnded = () => {
+      if (activeEngineRef.current !== 'audio') return;
+      playNextRef.current(false);
+    };
+    const onError = () => {
+      if (activeEngineRef.current !== 'audio') return;
+      setIsBuffering(false);
+      setIsPlaying(false);
+      setPlaybackError('Audio stream unavailable. Try another track.');
+    };
+
+    audio.addEventListener('play', onPlay);
+    audio.addEventListener('playing', onPlay);
+    audio.addEventListener('pause', onPause);
+    audio.addEventListener('waiting', onWaiting);
+    audio.addEventListener('loadedmetadata', onLoadedMetadata);
+    audio.addEventListener('timeupdate', onTimeUpdate);
+    audio.addEventListener('ended', onEnded);
+    audio.addEventListener('error', onError);
+
+    return () => {
+      audio.removeEventListener('play', onPlay);
+      audio.removeEventListener('playing', onPlay);
+      audio.removeEventListener('pause', onPause);
+      audio.removeEventListener('waiting', onWaiting);
+      audio.removeEventListener('loadedmetadata', onLoadedMetadata);
+      audio.removeEventListener('timeupdate', onTimeUpdate);
+      audio.removeEventListener('ended', onEnded);
+      audio.removeEventListener('error', onError);
+      audio.pause();
+      bgAudioRef.current = null;
+    };
+  }, []);
+
   useEffect(() => {
     const player = ytPlayerRef.current;
     if (player && typeof player.setVolume === 'function') {
       player.setVolume(volume);
+    }
+    if (bgAudioRef.current) {
+      bgAudioRef.current.volume = Math.min(Math.max(volume / 100, 0), 1);
     }
   }, [volume]);
 
@@ -668,11 +781,19 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
     safeSetHandler('play', () => {
       shouldKeepPlayingRef.current = true;
       bgResumeAttemptsRef.current = 0;
+      if (activeEngineRef.current === 'audio' && bgAudioRef.current) {
+        bgAudioRef.current.play().catch(() => {});
+        return;
+      }
       const player = ytPlayerRef.current;
       if (player && isPlayerReadyRef.current) player.playVideo();
     });
     safeSetHandler('pause', () => {
       shouldKeepPlayingRef.current = false;
+      if (activeEngineRef.current === 'audio' && bgAudioRef.current) {
+        bgAudioRef.current.pause();
+        return;
+      }
       const player = ytPlayerRef.current;
       if (player && isPlayerReadyRef.current) player.pauseVideo();
     });
@@ -703,22 +824,45 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
   }, []);
 
   const playSong = (song: Song, playlistContext?: Song[]) => {
-    const player = ytPlayerRef.current;
-    if (!player || !isPlayerReady) return;
-
     shouldKeepPlayingRef.current = true;
     bgResumeAttemptsRef.current = 0;
-    player.loadVideoById(song.videoId);
     setPlaybackError(null);
-    setIsBuffering(true);
-    setIsPlaying(true); 
+    setCurrentTime(0);
+    currentTimeRef.current = 0;
+
+    if (song.audioUrl && bgAudioRef.current) {
+      if (ytPlayerRef.current && typeof ytPlayerRef.current.pauseVideo === 'function') {
+        try { ytPlayerRef.current.pauseVideo(); } catch {}
+      }
+      clearInterval(timePollerRef.current);
+      activeEngineRef.current = 'audio';
+      bgAudioRef.current.src = song.audioUrl;
+      bgAudioRef.current.volume = Math.min(Math.max(volume / 100, 0), 1);
+      setIsBuffering(true);
+      setIsPlaying(true);
+      bgAudioRef.current.play().catch(() => {
+        setIsBuffering(false);
+        setIsPlaying(false);
+        setPlaybackError('Tap Play to start background audio.');
+      });
+    } else {
+      const player = ytPlayerRef.current;
+      if (!player || !isPlayerReady) return;
+      if (bgAudioRef.current) {
+        bgAudioRef.current.pause();
+      }
+      activeEngineRef.current = 'youtube';
+      player.loadVideoById(song.videoId);
+      setIsBuffering(true);
+      setIsPlaying(true);
+    }
+
     if (window.innerWidth < 768) {
-        setIsPlayerExpanded(true);
+      setIsPlayerExpanded(true);
     }
 
     const newPlaylist = playlistContext || playlistRef.current;
     const songIndex = newPlaylist.findIndex(s => s.id === song.id);
-    
     if (songIndex !== -1) {
       if (playlistContext) {
         setPlaylist(newPlaylist);
@@ -729,9 +873,23 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
   };
 
   const togglePlayPause = () => {
+    if (activeEngineRef.current === 'audio' && bgAudioRef.current) {
+      if (bgAudioRef.current.paused) {
+        shouldKeepPlayingRef.current = true;
+        bgResumeAttemptsRef.current = 0;
+        bgAudioRef.current.play().catch(() => {
+          setPlaybackError('Tap Play to start audio.');
+        });
+      } else {
+        shouldKeepPlayingRef.current = false;
+        bgAudioRef.current.pause();
+      }
+      return;
+    }
+
     const player = ytPlayerRef.current;
     if (!player || !isPlayerReady) return;
-    
+
     const playerState = player.getPlayerState();
     if (playerState === window.YT.PlayerState.PLAYING) {
       shouldKeepPlayingRef.current = false;
@@ -744,35 +902,36 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
   };
 
   const playPrev = () => {
-    if (playlistRef.current.length === 0 || !ytPlayerRef.current || !isPlayerReady) return;
+    if (playlistRef.current.length === 0) return;
 
-    // Get absolute latest time from player for accuracy
-    const actualTime = ytPlayerRef.current.getCurrentTime();
-    
-    // 3-second rule: Skip to beginning if played more than 3 seconds
+    const actualTime =
+      activeEngineRef.current === 'audio' && bgAudioRef.current
+        ? bgAudioRef.current.currentTime
+        : ytPlayerRef.current?.getCurrentTime?.() || 0;
+
     if (actualTime > 3) {
-        seek(0);
-        return;
+      seek(0);
+      return;
     }
 
     const currentIndex = currentSongIndex === null ? 0 : currentSongIndex;
-    let newIndex: number;
+    const newIndex = isShuffle
+      ? Math.floor(Math.random() * playlistRef.current.length)
+      : (currentIndex - 1 + playlistRef.current.length) % playlistRef.current.length;
 
-    if (isShuffle) {
-         newIndex = Math.floor(Math.random() * playlistRef.current.length);
-    } else {
-         newIndex = (currentIndex - 1 + playlistRef.current.length) % playlistRef.current.length;
-    }
-    
     const prevSong = playlistRef.current[newIndex];
     if (prevSong) {
-        ytPlayerRef.current.loadVideoById(prevSong.videoId);
-        setCurrentSongIndex(newIndex);
-        addToRecentlyPlayed(prevSong);
+      playSong(prevSong, playlistRef.current);
     }
   };
 
   const seek = (time: number) => {
+    if (activeEngineRef.current === 'audio' && bgAudioRef.current) {
+      bgAudioRef.current.currentTime = time;
+      currentTimeRef.current = time;
+      setCurrentTime(time);
+      return;
+    }
     if (ytPlayerRef.current) {
       ytPlayerRef.current.seekTo(time, true);
       currentTimeRef.current = time;

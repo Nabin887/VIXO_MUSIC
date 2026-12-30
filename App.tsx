@@ -41,7 +41,7 @@ const MainApp: React.FC = () => {
 
   return (
     <div className="relative h-[100dvh] w-full flex flex-col font-sans bg-[var(--ruby-bg)] text-white overflow-hidden transition-colors duration-300 selection:bg-[var(--ruby-accent)]/30">
-      <div id="youtube-player-container" className="absolute top-0 left-0 w-px h-px opacity-0 pointer-events-none -z-50" aria-hidden="true"></div>
+      <div id="youtube-player-container" className="fixed bottom-0 right-0 w-[200px] h-[200px] opacity-[0.001] pointer-events-none -z-50" aria-hidden="true"></div>
       
       <div className="flex-1 flex overflow-hidden relative">
         <div className="hidden md:flex h-full border-r border-white/5">

@@ -101,9 +101,9 @@ const ProfilePage: React.FC = () => {
         </div>
 
         <div className="rounded-3xl border border-[#1f7a45]/30 bg-[#07180f] p-5">
-          <h3 className="text-xl font-semibold mb-4 text-[#28e978]">Downloaded Songs</h3>
+          <h3 className="text-xl font-semibold mb-4 text-[#28e978]">Saved Tracks</h3>
           {downloads.length === 0 ? (
-            <p className="text-[#91a99a]">No downloaded tracks yet. Use the download button in the player.</p>
+            <p className="text-[#91a99a]">No saved tracks yet. Tap <strong>Save / Share</strong> in the player to bookmark any track.</p>
           ) : (
             <div className="space-y-2">
               {downloads.slice(0, 30).map((song) => (

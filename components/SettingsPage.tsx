@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { usePlayer } from '../hooks/usePlayer';
 import { useAuth } from '../context/AuthContext';
+import { useAppSettings } from '../hooks/useAppSettings';
 import { ICON_SETTINGS, ICON_AI_DJ, ICON_CLOCK, ICON_CHECK_CIRCLE } from '../constants';
 
 // Internal Components for layout consistency
@@ -53,8 +54,8 @@ const SettingsPage: React.FC = () => {
     // Storage
     const [cacheSize, setCacheSize] = useState('1.2 GB');
 
-    // Appearance
-    const [theme, setTheme] = useState('dark');
+    // Appearance (persisted globally via useAppSettings)
+    const { settings, updateSettings } = useAppSettings();
     const [showVisualizer, setShowVisualizer] = useState(true);
 
     const handleClearCache = () => {
@@ -92,6 +93,43 @@ const SettingsPage: React.FC = () => {
                         Log out
                     </button>
                 </div>
+            </SettingSection>
+
+            <SettingSection title="Appearance & Theme">
+                <SettingRow
+                    label="App Theme"
+                    description="Switch between Dark mode and Light mode."
+                    control={
+                        <div className="flex gap-1.5 bg-zinc-800/80 p-1 rounded-full">
+                            {(['dark', 'light'] as const).map((mode) => (
+                                <button
+                                    key={mode}
+                                    onClick={() => updateSettings({ theme: mode })}
+                                    className={`px-3.5 py-1 rounded-full text-xs font-bold capitalize transition-colors ${
+                                        (settings.theme === 'light' ? 'light' : 'dark') === mode
+                                            ? 'bg-emerald-500 text-black'
+                                            : 'text-zinc-300 hover:text-white'
+                                    }`}
+                                >
+                                    {mode}
+                                </button>
+                            ))}
+                        </div>
+                    }
+                />
+                <SettingRow
+                    label="Android App (APK)"
+                    description="Download the VIXO MUSIC Android app."
+                    control={
+                        <a
+                            href="/downloads/VIXO-MUSIC.apk"
+                            download="VIXO-MUSIC.apk"
+                            className="px-4 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-black hover:brightness-110 transition"
+                        >
+                            Download APK
+                        </a>
+                    }
+                />
             </SettingSection>
 
             <SettingSection title="Connectivity & Data">

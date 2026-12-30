@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { ViewType } from '../App';
 
 export interface AppSettings {
-  theme: 'dark' | 'night';
+  theme: 'dark' | 'light' | 'night';
   accent: 'emerald' | 'cyan';
   audioQuality: 'Basic (24kbps)' | 'Standard (96kbps)' | 'High (160kbps)' | 'Ultra (320kbps)';
   crossfade: number;
@@ -62,10 +62,14 @@ const applySettingsToDocument = (settings: AppSettings) => {
   const accent = settings.accent === 'cyan'
     ? { primary: '#6de7f7', glow: 'rgba(109,231,247,0.35)', soft: '#103347' }
     : { primary: '#1ce08a', glow: 'rgba(28,224,138,0.35)', soft: '#113324' };
-  const theme = settings.theme === 'night'
-    ? { bg: '#020712', panel: '#121d2c', card: '#182436', border: '#26344c' }
-    : { bg: '#040b17', panel: '#161f30', card: '#1b2639', border: '#2a3750' };
+  const theme =
+    settings.theme === 'light'
+      ? { bg: '#f4f7fb', panel: '#ffffff', card: '#eef3f9', border: '#d2deeb' }
+      : settings.theme === 'night'
+        ? { bg: '#020712', panel: '#121d2c', card: '#182436', border: '#26344c' }
+        : { bg: '#040b17', panel: '#161f30', card: '#1b2639', border: '#2a3750' };
 
+  root.dataset.theme = settings.theme === 'light' ? 'light' : 'dark';
   root.style.setProperty('--ruby-accent', accent.primary);
   root.style.setProperty('--ruby-accent-glow', accent.glow);
   root.style.setProperty('--ruby-accent-soft', accent.soft);
@@ -75,6 +79,8 @@ const applySettingsToDocument = (settings: AppSettings) => {
   root.style.setProperty('--ruby-border', theme.border);
 
   body.style.backgroundColor = theme.bg;
+  body.style.color = settings.theme === 'light' ? '#0f172a' : '#ffffff';
+  body.classList.toggle('ruby-light', settings.theme === 'light');
   body.classList.toggle('ruby-compact', settings.compactMode);
   body.classList.toggle('ruby-reduced-motion', settings.reducedMotion);
 };

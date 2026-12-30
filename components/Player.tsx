@@ -68,6 +68,8 @@ const Player: React.FC = () => {
 
   const [showLyrics, setShowLyrics] = useState(false);
   const [sleepTimer, setSleepTimer] = useState<SleepOption>('Off');
+  const [showSaveSheet, setShowSaveSheet] = useState(false);
+  const [saveNotice, setSaveNotice] = useState('');
   const activeLyricRef = useRef<HTMLParagraphElement>(null);
 
   const displayedLyrics = useMemo(() => {
@@ -119,16 +121,51 @@ const Player: React.FC = () => {
     const merged = [current, ...prev.filter((s) => s.id !== current.id)].slice(0, 100);
     localStorage.setItem(DOWNLOADS_KEY, JSON.stringify(merged));
 
+    // Only trigger a file download when there is a real direct audio file URL.
+    // Never generate a broken .m3u text file for streamed YouTube tracks.
+    if (currentSong.previewUrl && /^https?:\/\//i.test(currentSong.previewUrl)) {
+      const link = document.createElement('a');
+      link.href = currentSong.previewUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.download = `${currentSong.title.replace(/[\\/:*?"<>|]/g, '_')}.mp3`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setSaveNotice('Opening audio file download...');
+      window.setTimeout(() => setSaveNotice(''), 2500);
+      return;
+    }
+
+    setShowSaveSheet(true);
+  };
+
+  const handleCopyTrackLink = async () => {
     const youtubeUrl = `https://www.youtube.com/watch?v=${currentSong.videoId}`;
-    const m3u = `#EXTM3U\n#EXTINF:-1,${currentSong.artist} - ${currentSong.title}\n${youtubeUrl}\n`;
-    const blob = new Blob([m3u], { type: 'audio/x-mpegurl' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `${currentSong.title.replace(/[\\/:*?"<>|]/g, '_')}.m3u`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(link.href);
+    try {
+      await navigator.clipboard.writeText(youtubeUrl);
+      setSaveNotice('Song link copied!');
+    } catch {
+      setSaveNotice(youtubeUrl);
+    }
+    window.setTimeout(() => setSaveNotice(''), 2800);
+  };
+
+  const handleShareTrack = async () => {
+    const youtubeUrl = `https://www.youtube.com/watch?v=${currentSong.videoId}`;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: currentSong.title,
+          text: `Listen to ${currentSong.title} by ${currentSong.artist} on VIXO MUSIC`,
+          url: youtubeUrl,
+        });
+        return;
+      } catch {
+        // User dismissed share sheet
+      }
+    }
+    await handleCopyTrackLink();
   };
 
   if (isPlayerExpanded) {
@@ -207,7 +244,7 @@ const Player: React.FC = () => {
               onClick={saveDownloadedTrack}
               className="px-4 py-2 rounded-lg text-sm border bg-white/10 border-white/10"
             >
-              Download
+              Save / Share
             </button>
             <button
               onClick={() => setShowLyrics((prev) => !prev)}
@@ -249,6 +286,63 @@ const Player: React.FC = () => {
             </p>
           )}
         </div>
+
+        {showSaveSheet && (
+          <div
+            className="fixed inset-0 z-[130] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+            onClick={() => setShowSaveSheet(false)}
+          >
+            <div
+              className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl bg-[#0a1b2e] border border-[#244466] p-5 text-white space-y-3 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-bold">Save &amp; Share Track</h3>
+                  <p className="text-xs text-[#8ea7c0] mt-0.5 line-clamp-1">{currentSong.title}</p>
+                </div>
+                <button
+                  onClick={() => setShowSaveSheet(false)}
+                  className="text-xl leading-none text-[#8ea7c0] hover:text-white"
+                  aria-label="Close"
+                >
+                  &times;
+                </button>
+              </div>
+              <p className="text-xs text-[#a7bed6] leading-relaxed bg-[#0f243b] rounded-xl p-3 border border-white/5">
+                Direct MP3 file download isn&apos;t available for streamed YouTube tracks (that&apos;s why old link files wouldn&apos;t play). Saved to your <strong>Profile &rarr; Saved Tracks</strong> instead!
+              </p>
+              <div className="grid grid-cols-1 gap-2">
+                <button
+                  onClick={() => {
+                    setShowSaveSheet(false);
+                    openAddToPlaylistModal(currentSong);
+                  }}
+                  className="w-full rounded-xl bg-[#28e978] text-[#02190c] font-bold py-2.5 text-sm"
+                >
+                  + Add to Library Playlist
+                </button>
+                <button
+                  onClick={handleShareTrack}
+                  className="w-full rounded-xl bg-[#16324f] hover:bg-[#1f4469] text-white font-semibold py-2.5 text-sm"
+                >
+                  Share / Copy Song Link
+                </button>
+                <a
+                  href={`https://www.youtube.com/watch?v=${currentSong.videoId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full text-center rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold py-2.5 text-sm"
+                >
+                  Open on YouTube
+                </a>
+              </div>
+              {saveNotice && (
+                <p className="text-center text-xs text-[#28e978] font-medium">{saveNotice}</p>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     );
   }

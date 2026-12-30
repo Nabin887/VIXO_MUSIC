@@ -153,6 +153,12 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
   const [isPlayerReady, setIsPlayerReady] = useState(false);
   const ytPlayerRef = useRef<any>(null);
   const timePollerRef = useRef<number | undefined>(undefined);
+  const currentTimeRef = useRef(0);
+  const durationRef = useRef(0);
+  const shouldKeepPlayingRef = useRef(false);
+  const bgResumeAttemptsRef = useRef(0);
+  const isPlayerReadyRef = useRef(false);
+  isPlayerReadyRef.current = isPlayerReady;
 
   const [playingPreview, setPlayingPreview] = useState<Song | null>(null);
   const [isPreviewPlaying, setIsPreviewPlaying] = useState(false);
@@ -379,22 +385,36 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
   const pollTime = useCallback(() => {
     const player = ytPlayerRef.current;
     if (!player || typeof player.getCurrentTime !== 'function') return;
-    
+
     clearInterval(timePollerRef.current);
 
     timePollerRef.current = window.setInterval(() => {
-      if(player && typeof player.getCurrentTime === 'function') {
-        const time = player.getCurrentTime();
-        if (time !== currentTime) {
-            setCurrentTime(time);
-        }
-        const dur = player.getDuration();
-        if (dur !== duration) {
-            setDuration(dur);
+      if (!player || typeof player.getCurrentTime !== 'function') return;
+      const time = Number(player.getCurrentTime()) || 0;
+      const dur = Number(player.getDuration()) || 0;
+
+      if (Math.abs(time - currentTimeRef.current) >= 0.25) {
+        currentTimeRef.current = time;
+        setCurrentTime(time);
+      }
+      if (dur > 0 && Math.abs(dur - durationRef.current) >= 0.5) {
+        durationRef.current = dur;
+        setDuration(dur);
+      }
+
+      if (typeof navigator !== 'undefined' && 'mediaSession' in navigator && typeof navigator.mediaSession.setPositionState === 'function' && dur > 0) {
+        try {
+          navigator.mediaSession.setPositionState({
+            duration: dur,
+            playbackRate: 1,
+            position: Math.min(Math.max(time, 0), dur),
+          });
+        } catch {
+          // Ignore transient out-of-range position during track switch
         }
       }
     }, 500);
-  }, [currentTime, duration]);
+  }, []);
 
   const onPlayerReady = useCallback(() => {
     setIsPlayerReady(true);
@@ -436,6 +456,8 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
   const onPlayerStateChange = useCallback((event: any) => {
     const state = event.data;
     if (state === window.YT.PlayerState.PLAYING) {
+      shouldKeepPlayingRef.current = true;
+      bgResumeAttemptsRef.current = 0;
       setIsPlaying(true);
       setIsBuffering(false);
       setPlaybackError(null);
@@ -443,12 +465,31 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
     } else if (state === window.YT.PlayerState.BUFFERING) {
       setIsBuffering(true);
       clearInterval(timePollerRef.current);
+    } else if (state === window.YT.PlayerState.PAUSED) {
+      setIsBuffering(false);
+      // Some browsers emit a pause when minimizing/switching tabs even though user wanted playback
+      if (document.hidden && shouldKeepPlayingRef.current && bgResumeAttemptsRef.current < 2) {
+        bgResumeAttemptsRef.current += 1;
+        window.setTimeout(() => {
+          if (shouldKeepPlayingRef.current && ytPlayerRef.current?.playVideo) {
+            try {
+              ytPlayerRef.current.playVideo();
+            } catch {
+              // Browser denied background resume
+            }
+          }
+        }, 250);
+        return;
+      }
+      setIsPlaying(false);
+      clearInterval(timePollerRef.current);
     } else {
       setIsBuffering(false);
       setIsPlaying(false);
       clearInterval(timePollerRef.current);
     }
     if (state === window.YT.PlayerState.ENDED) {
+       bgResumeAttemptsRef.current = 0;
        playNext(false); // isManual = false for automatic transition
     }
   }, [playNext, pollTime]);
@@ -477,12 +518,14 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
       const container = document.getElementById('youtube-player-container');
       if (container) {
           ytPlayerRef.current = new window.YT.Player('youtube-player-container', {
-            height: '1', 
-            width: '1', 
+            height: '200', 
+            width: '200', 
             playerVars: {
               'playsinline': 1,
               'autoplay': 1,
               'controls': 0,
+              'rel': 0,
+              'modestbranding': 1,
               'origin': window.location.origin,
               'enablejsapi': 1,
             },
@@ -554,12 +597,38 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
   }, [volume]);
 
   // Background playback & OS/browser lock-screen controls (Media Session API)
+  // Kept split into focused effects so metadata & action handlers are NOT wiped every 500ms.
+  const playNextRef = useRef(playNext);
+  playNextRef.current = playNext;
+
+  const playPrevRef = useRef<() => void>(() => {});
+  const seekRef = useRef<(time: number) => void>(() => {});
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      bgResumeAttemptsRef.current = 0;
+      const player = ytPlayerRef.current;
+      if (!player || !isPlayerReadyRef.current) return;
+      if (!document.hidden && shouldKeepPlayingRef.current) {
+        try {
+          if (typeof player.getPlayerState === 'function' && player.getPlayerState() !== window.YT?.PlayerState?.PLAYING) {
+            player.playVideo();
+          }
+          pollTime();
+        } catch {
+          // Ignore resume failure
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [pollTime]);
+
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
     const ms = navigator.mediaSession;
     if (!currentSong) {
       ms.metadata = null;
-      ms.playbackState = 'none';
       return;
     }
 
@@ -568,7 +637,7 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
       ms.metadata = new MediaMetadata({
         title: currentSong.title,
         artist: currentSong.artist,
-        album: currentSong.album || 'VIXO',
+        album: currentSong.album || 'VIXO MUSIC',
         artwork: [
           { src: artworkUrl, sizes: '480x360', type: 'image/jpeg' },
           { src: '/vixo-192.png', sizes: '192x192', type: 'image/png' },
@@ -578,8 +647,16 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
     } catch {
       // Ignore browsers with partial MediaMetadata support
     }
-    ms.playbackState = isPlaying ? 'playing' : 'paused';
+  }, [currentSong?.id]);
 
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    navigator.mediaSession.playbackState = currentSong ? (isPlaying ? 'playing' : 'paused') : 'none';
+  }, [currentSong?.id, isPlaying]);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    const ms = navigator.mediaSession;
     const safeSetHandler = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
       try {
         ms.setActionHandler(action, handler);
@@ -589,44 +666,48 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
     };
 
     safeSetHandler('play', () => {
+      shouldKeepPlayingRef.current = true;
+      bgResumeAttemptsRef.current = 0;
       const player = ytPlayerRef.current;
-      if (player && isPlayerReady) player.playVideo();
+      if (player && isPlayerReadyRef.current) player.playVideo();
     });
     safeSetHandler('pause', () => {
+      shouldKeepPlayingRef.current = false;
       const player = ytPlayerRef.current;
-      if (player && isPlayerReady) player.pauseVideo();
+      if (player && isPlayerReadyRef.current) player.pauseVideo();
     });
-    safeSetHandler('previoustrack', () => playPrev());
-    safeSetHandler('nexttrack', () => playNext(true));
+    safeSetHandler('previoustrack', () => playPrevRef.current());
+    safeSetHandler('nexttrack', () => playNextRef.current(true));
     safeSetHandler('seekto', (details) => {
-      if (typeof details.seekTime === 'number') seek(details.seekTime);
+      if (typeof details.seekTime === 'number') seekRef.current(details.seekTime);
     });
     safeSetHandler('seekbackward', (details) => {
       const offset = details.seekOffset || 10;
-      seek(Math.max(0, currentTime - offset));
+      seekRef.current(Math.max(0, currentTimeRef.current - offset));
     });
     safeSetHandler('seekforward', (details) => {
       const offset = details.seekOffset || 10;
-      seek(Math.min(duration || currentTime + offset, currentTime + offset));
+      const max = durationRef.current || currentTimeRef.current + offset;
+      seekRef.current(Math.min(max, currentTimeRef.current + offset));
     });
 
-    if (typeof ms.setPositionState === 'function' && Number.isFinite(duration) && duration > 0) {
-      try {
-        ms.setPositionState({
-          duration,
-          playbackRate: 1,
-          position: Math.min(Math.max(currentTime, 0), duration),
-        });
-      } catch {
-        // Position out of range during track transitions
-      }
-    }
-  }, [currentSong?.id, isPlaying, isPlayerReady, duration, currentTime, playNext]);
+    return () => {
+      safeSetHandler('play', null);
+      safeSetHandler('pause', null);
+      safeSetHandler('previoustrack', null);
+      safeSetHandler('nexttrack', null);
+      safeSetHandler('seekto', null);
+      safeSetHandler('seekbackward', null);
+      safeSetHandler('seekforward', null);
+    };
+  }, []);
 
   const playSong = (song: Song, playlistContext?: Song[]) => {
     const player = ytPlayerRef.current;
     if (!player || !isPlayerReady) return;
 
+    shouldKeepPlayingRef.current = true;
+    bgResumeAttemptsRef.current = 0;
     player.loadVideoById(song.videoId);
     setPlaybackError(null);
     setIsBuffering(true);
@@ -653,8 +734,11 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
     
     const playerState = player.getPlayerState();
     if (playerState === window.YT.PlayerState.PLAYING) {
+      shouldKeepPlayingRef.current = false;
       player.pauseVideo();
     } else {
+      shouldKeepPlayingRef.current = true;
+      bgResumeAttemptsRef.current = 0;
       player.playVideo();
     }
   };
@@ -691,9 +775,13 @@ export const PlayerProvider: React.FC<PlayerProviderProps> = ({ children }) => {
   const seek = (time: number) => {
     if (ytPlayerRef.current) {
       ytPlayerRef.current.seekTo(time, true);
+      currentTimeRef.current = time;
       setCurrentTime(time);
     }
   };
+
+  playPrevRef.current = playPrev;
+  seekRef.current = seek;
   
   const loadPlaylist = (songs: Song[], autoPlay = false) => {
     setPlaylist(songs);

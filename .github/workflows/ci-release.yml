@@ -22,7 +22,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
@@ -53,7 +53,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Setup Java 21
@@ -61,6 +61,12 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK Licenses
+        run: yes | sdkmanager --licenses || true
 
       - name: Install dependencies
         run: npm ci
@@ -81,13 +87,13 @@ jobs:
           ./gradlew assembleDebug
 
       - name: Rename APK artifact
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk vixo-music.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk VIXO-MUSIC.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: vixo-music-android-apk
-          path: vixo-music.apk
+          path: VIXO-MUSIC.apk
           if-no-files-found: error
 
   release:
@@ -109,4 +115,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: release-assets/vixo-music.apk
+          files: release-assets/VIXO-MUSIC.apk

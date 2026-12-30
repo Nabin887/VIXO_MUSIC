@@ -7,7 +7,7 @@
 **Stream music, top podcasts, and full audiobooks — fast, modern, and built for every screen.**
 
 [![Open Live App](https://img.shields.io/badge/Live%20Web%20App-vixo--music.netlify.app-28e978?style=for-the-badge)](https://vixo-music.netlify.app)
-[![Download APK](https://img.shields.io/badge/Android%20APK-Releases-63e1f6?style=for-the-badge)](https://github.com/Nabin887/VIXO_MUSIC/releases)
+[![Download APK](https://img.shields.io/badge/Download%20APK-VIXO--MUSIC.apk-63e1f6?style=for-the-badge)](https://vixo-music.netlify.app/downloads/VIXO-MUSIC.apk)
 
 </div>
 
@@ -16,8 +16,9 @@
 ## Try VIXO MUSIC
 
 - **Web App (Desktop & Mobile Browser):** https://vixo-music.netlify.app
+- **Direct Android APK Download:** https://vixo-music.netlify.app/downloads/VIXO-MUSIC.apk
 - **Install as App (PWA):** Open the live link in Chrome, Edge, or Safari and tap **Install App** (or **Add to Home Screen** on iPhone).
-- **Android APK:** Download the latest release from [GitHub Releases](https://github.com/Nabin887/VIXO_MUSIC/releases).
+- **GitHub Releases:** https://github.com/Nabin887/VIXO_MUSIC/releases
 
 ## Features
 

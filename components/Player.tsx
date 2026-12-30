@@ -91,6 +91,16 @@ const Player: React.FC = () => {
     }
   }, [activeLyricIndex, showLyrics]);
 
+  useEffect(() => {
+    if (sleepTimer === 'Off') return;
+    const minutes = sleepTimer === '15m' ? 15 : sleepTimer === '30m' ? 30 : 45;
+    const timer = window.setTimeout(() => {
+      if (isPlaying) togglePlayPause();
+      setSleepTimer('Off');
+    }, minutes * 60 * 1000);
+    return () => window.clearTimeout(timer);
+  }, [sleepTimer]);
+
   if (!currentSong) return null;
 
   const isFavorite = favorites.some((song) => song.id === currentSong.id);
@@ -168,16 +178,6 @@ const Player: React.FC = () => {
     }
     await handleCopyTrackLink();
   };
-
-  useEffect(() => {
-    if (sleepTimer === 'Off') return;
-    const minutes = sleepTimer === '15m' ? 15 : sleepTimer === '30m' ? 30 : 45;
-    const timer = window.setTimeout(() => {
-      if (isPlaying) togglePlayPause();
-      setSleepTimer('Off');
-    }, minutes * 60 * 1000);
-    return () => window.clearTimeout(timer);
-  }, [sleepTimer]);
 
   if (isPlayerExpanded) {
     return (

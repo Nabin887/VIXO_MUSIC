@@ -1,0 +1,73 @@
+name: VIXO Music CI & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-web:
+    name: Typecheck & Build Web App
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run TypeScript check
+        run: npm run typecheck
+
+      - name: Build production web app
+        run: npm run build
+
+      - name: Run production dependency audit (non-blocking info)
+        run: npm audit --omit=dev --audit-level=high || true
+
+      - name: Upload web dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vixo-music-web-dist
+          path: dist
+          if-no-files-found: error
+
+  release-web:
+    name: Create GitHub Release (tags only)
+    needs: build-web
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download web dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: vixo-music-web-dist
+          path: dist
+
+      - name: Archive web build
+        run: tar -czf vixo-music-web-${{ github.ref_name }}.tar.gz -C dist .
+
+      - name: Create Draft GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          files: vixo-music-web-${{ github.ref_name }}.tar.gz

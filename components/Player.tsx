@@ -1,0 +1,302 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { usePlayer } from '../hooks/usePlayer';
+import {
+  ICON_PLAY,
+  ICON_PAUSE,
+  ICON_NEXT,
+  ICON_PREV,
+  ICON_SHUFFLE,
+  ICON_REPEAT,
+  ICON_REPEAT_ONE,
+  ICON_CHEVRON_DOWN,
+  ICON_QUEUE,
+} from '../constants';
+
+type SleepOption = '15m' | '30m' | '45m' | 'Off';
+
+interface DownloadedTrack {
+  id: string;
+  title: string;
+  artist: string;
+  videoId: string;
+  downloadedAt: string;
+}
+
+const DOWNLOADS_KEY = 'ruby_downloads';
+
+const ICON_HEART = (filled: boolean) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill={filled ? '#22c55e' : 'none'} stroke={filled ? '#22c55e' : 'currentColor'} strokeWidth="2">
+    <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+  </svg>
+);
+
+const ICON_DOWNLOAD = (
+  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+    <polyline points="7 10 12 15 17 10" />
+    <line x1="12" y1="15" x2="12" y2="3" />
+  </svg>
+);
+
+const Player: React.FC = () => {
+  const {
+    isPlaying,
+    isBuffering,
+    playbackError,
+    currentSong,
+    currentTime,
+    duration,
+    volume,
+    setVolume,
+    togglePlayPause,
+    playNext,
+    playPrev,
+    seek,
+    toggleQueue,
+    isPlayerExpanded,
+    togglePlayerExpansion,
+    currentLyrics,
+    isLyricsLoading,
+    isShuffle,
+    toggleShuffle,
+    repeatMode,
+    toggleRepeat,
+    toggleFavorite,
+    favorites,
+    openAddToPlaylistModal,
+  } = usePlayer();
+
+  const [showLyrics, setShowLyrics] = useState(false);
+  const [sleepTimer, setSleepTimer] = useState<SleepOption>('Off');
+  const activeLyricRef = useRef<HTMLParagraphElement>(null);
+
+  const displayedLyrics = useMemo(() => {
+    if (currentLyrics && currentLyrics.length > 0) return currentLyrics;
+    return [
+      { time: 0, text: 'No synced lyrics found for this track.' },
+      { time: 2, text: 'Try another song or keep listening while VIXO searches.' },
+    ];
+  }, [currentLyrics]);
+
+  const activeLyricIndex = displayedLyrics.findIndex((line, index) => {
+    const nextLine = displayedLyrics[index + 1];
+    return currentTime >= line.time && (!nextLine || currentTime < nextLine.time);
+  });
+
+  useEffect(() => {
+    if (showLyrics && activeLyricRef.current) {
+      activeLyricRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [activeLyricIndex, showLyrics]);
+
+  if (!currentSong) return null;
+
+  const isFavorite = favorites.some((song) => song.id === currentSong.id);
+  const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
+
+  const formatTime = (time: number) => {
+    if (!Number.isFinite(time) || time <= 0) return '0:00';
+    const minutes = Math.floor(time / 60);
+    const seconds = Math.floor(time % 60);
+    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  };
+
+  const saveDownloadedTrack = () => {
+    const current: DownloadedTrack = {
+      id: currentSong.id,
+      title: currentSong.title,
+      artist: currentSong.artist,
+      videoId: currentSong.videoId,
+      downloadedAt: new Date().toISOString(),
+    };
+
+    let prev: DownloadedTrack[] = [];
+    try {
+      prev = JSON.parse(localStorage.getItem(DOWNLOADS_KEY) || '[]');
+    } catch {
+      prev = [];
+    }
+    const merged = [current, ...prev.filter((s) => s.id !== current.id)].slice(0, 100);
+    localStorage.setItem(DOWNLOADS_KEY, JSON.stringify(merged));
+
+    const youtubeUrl = `https://www.youtube.com/watch?v=${currentSong.videoId}`;
+    const m3u = `#EXTM3U\n#EXTINF:-1,${currentSong.artist} - ${currentSong.title}\n${youtubeUrl}\n`;
+    const blob = new Blob([m3u], { type: 'audio/x-mpegurl' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `${currentSong.title.replace(/[\\/:*?"<>|]/g, '_')}.m3u`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(link.href);
+  };
+
+  if (isPlayerExpanded) {
+    return (
+      <div className="fixed inset-0 z-[100] bg-[#030710] text-white flex flex-col p-6 md:p-8 overflow-y-auto">
+        <div className="pointer-events-none absolute -top-20 -right-10 w-72 h-72 bg-cyan-500/10 rounded-full blur-3xl animate-pulse" />
+        <div className="pointer-events-none absolute bottom-20 -left-10 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl animate-pulse" />
+        <div className="flex items-center justify-between text-[#a9b6c7] mb-5">
+          <button onClick={togglePlayerExpansion} className="p-2 -ml-2 hover:text-white">
+            {ICON_CHEVRON_DOWN}
+          </button>
+          <p className="text-sm uppercase tracking-[0.2em] font-bold text-[#c4d3e3]">Now Playing</p>
+          <button onClick={saveDownloadedTrack} className="p-2 -mr-2 hover:text-white" title="Download track">
+            {ICON_DOWNLOAD}
+          </button>
+        </div>
+
+        <div className="w-full max-w-[460px] mx-auto">
+          <div className="w-full rounded-2xl overflow-hidden bg-black border border-white/5 shadow-[0_16px_50px_rgba(0,0,0,0.45)] transition-transform duration-500 hover:scale-[1.01]">
+            <img src={currentSong.albumArtUrl} alt={currentSong.title} className="w-full aspect-square object-cover" />
+          </div>
+
+          <div className="mt-6">
+            <h2 className="text-xl md:text-[26px] font-bold tracking-tight truncate">{currentSong.title}</h2>
+            <p className="text-[#9ca7b8] text-sm md:text-base font-medium mt-1 truncate">{currentSong.artist}</p>
+            {playbackError && (
+              <p className="mt-2 text-xs text-red-200 bg-red-500/15 border border-red-400/40 rounded-lg px-3 py-1.5">
+                {playbackError}
+              </p>
+            )}
+            {isBuffering && !playbackError && (
+              <p className="mt-2 text-xs text-[#63e1f6]">Buffering track...</p>
+            )}
+          </div>
+
+          <div className="mt-6">
+            <div className="h-[6px] bg-white/15 rounded-full overflow-hidden">
+              <div className="h-full bg-white rounded-full transition-all duration-300 shadow-[0_0_16px_rgba(255,255,255,0.35)]" style={{ width: `${progress}%` }} />
+            </div>
+            <input
+              type="range"
+              min="0"
+              max={duration || 0}
+              value={currentTime}
+              onInput={(e) => seek(Number((e.target as HTMLInputElement).value))}
+              className="w-full mt-[-6px] opacity-0 cursor-pointer"
+            />
+            <div className="flex justify-between text-[#8f98a8] text-[11px] font-medium tabular-nums mt-2">
+              <span>{formatTime(currentTime)}</span>
+              <span>{formatTime(duration)}</span>
+            </div>
+          </div>
+
+          <div className="mt-5 flex items-center justify-between text-[#adb8c9]">
+            <button onClick={toggleShuffle} className={`p-2 transition-all ${isShuffle ? 'text-[#28e978] scale-105' : 'opacity-70 hover:opacity-100 hover:scale-105'}`}>{ICON_SHUFFLE}</button>
+            <button onClick={playPrev} className="p-2 hover:text-white transition-transform hover:scale-110">{React.cloneElement(ICON_PREV as React.ReactElement, { width: 28, height: 28 })}</button>
+            <button onClick={togglePlayPause} className="w-16 h-16 rounded-full bg-white text-black flex items-center justify-center shadow-[0_12px_32px_rgba(255,255,255,0.2)] transition-transform hover:scale-105 active:scale-95">
+              {isPlaying
+                ? React.cloneElement(ICON_PAUSE as React.ReactElement, { width: 28, height: 28, fill: 'black' })
+                : React.cloneElement(ICON_PLAY as React.ReactElement, { width: 28, height: 28, fill: 'black' })}
+            </button>
+            <button onClick={playNext} className="p-2 hover:text-white transition-transform hover:scale-110">{React.cloneElement(ICON_NEXT as React.ReactElement, { width: 28, height: 28 })}</button>
+            <button onClick={toggleRepeat} className={`p-2 transition-all ${repeatMode !== 'off' ? 'text-[#28e978] scale-105' : 'opacity-70 hover:opacity-100 hover:scale-105'}`}>
+              {repeatMode === 'one' ? ICON_REPEAT_ONE : ICON_REPEAT}
+            </button>
+          </div>
+
+          <div className="mt-8 flex flex-wrap gap-2">
+            <button
+              onClick={() => openAddToPlaylistModal(currentSong)}
+              className="px-4 py-2 rounded-lg text-sm border bg-[#28e978]/15 border-[#28e978]/50 text-[#72ffae] font-medium"
+            >
+              + Add to Playlist
+            </button>
+            <button
+              onClick={saveDownloadedTrack}
+              className="px-4 py-2 rounded-lg text-sm border bg-white/10 border-white/10"
+            >
+              Download
+            </button>
+            <button
+              onClick={() => setShowLyrics((prev) => !prev)}
+              className={`px-4 py-2 rounded-lg text-sm border ${showLyrics ? 'bg-[#1f2937] border-[#4b5563]' : 'bg-white/10 border-white/10'}`}
+            >
+              {showLyrics ? 'Hide Lyrics' : 'Show Lyrics'}
+            </button>
+            {(['15m', '30m', '45m', 'Off'] as SleepOption[]).map((option) => (
+              <button
+                key={option}
+                onClick={() => setSleepTimer(option)}
+                className={`px-4 py-2 rounded-lg text-sm border ${sleepTimer === option ? 'bg-[#374151] border-[#6b7280]' : 'bg-white/10 border-white/10 text-[#c2ccd8]'}`}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+
+          {showLyrics && (
+            <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4 max-h-[320px] overflow-y-auto no-scrollbar backdrop-blur-md">
+              {isLyricsLoading ? <p className="text-[#a3b1c2] text-sm">Loading lyrics...</p> : null}
+              <div className="space-y-3 mt-2">
+                {displayedLyrics.map((line, idx) => (
+                  <p
+                    key={`${line.time}-${idx}`}
+                    ref={idx === activeLyricIndex ? activeLyricRef : null}
+                    className={`text-xl md:text-2xl transition-all duration-300 ${idx === activeLyricIndex ? 'text-white font-semibold scale-[1.01] translate-x-1' : 'text-[#7d8899]'}`}
+                  >
+                    {line.text}
+                  </p>
+                ))}
+              </div>
+            </div>
+          )}
+          {typeof navigator !== 'undefined' && 'mediaSession' in navigator && (
+            <p className="mt-4 text-[11px] text-[#7ea79b] flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[#28e978] inline-block" />
+              Background media controls active when minimized
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="fixed bottom-[64px] md:bottom-0 left-0 right-0 h-[70px] md:h-[78px] glass md:border-t border-white/10 px-3 md:px-5 flex items-center justify-between gap-2.5 z-[60]">
+      <div className="flex items-center gap-2.5 md:gap-3 flex-1 min-w-0 cursor-pointer" onClick={togglePlayerExpansion}>
+        <img src={currentSong.albumArtUrl} alt={currentSong.title} className="w-11 h-11 md:w-12 md:h-12 rounded-lg object-cover shrink-0 bg-[#0b1929]" />
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] md:text-[13.5px] font-semibold tracking-tight leading-snug truncate">{currentSong.title}</p>
+          <p className="text-[11.5px] text-[#96a9be] leading-tight truncate">{currentSong.artist}</p>
+          {!isLyricsLoading && displayedLyrics[activeLyricIndex]?.text ? (
+            <p className="hidden sm:block text-[10px] text-[#7edff2] truncate mt-0.5">{displayedLyrics[activeLyricIndex].text}</p>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-1.5 md:gap-2.5 shrink-0">
+        <div className="hidden lg:flex items-center gap-2 mr-1">
+          <span className="text-[11px] text-[#8ea7c0]" aria-hidden="true">🔊</span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={volume}
+            onChange={(e) => setVolume(Number(e.target.value))}
+            aria-label="Volume"
+            className="w-20 accent-[#28e978] cursor-pointer"
+          />
+        </div>
+        <button onClick={(e) => { e.stopPropagation(); toggleFavorite(currentSong); }} className={`${isFavorite ? 'text-[#28e978]' : 'text-white/55'} hover:text-white p-1.5`} aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}>
+          {ICON_HEART(isFavorite)}
+        </button>
+        <button onClick={(e) => { e.stopPropagation(); openAddToPlaylistModal(currentSong); }} className="hidden sm:flex text-white/60 hover:text-[#63e1f6] p-1.5" title="Add to playlist">
+          <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+        </button>
+        <button onClick={(e) => { e.stopPropagation(); togglePlayPause(); }} className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-white text-black flex items-center justify-center shrink-0 hover:scale-105 active:scale-95 transition">
+          {isPlaying
+            ? React.cloneElement(ICON_PAUSE as React.ReactElement, { width: 16, height: 16, fill: 'black' })
+            : React.cloneElement(ICON_PLAY as React.ReactElement, { width: 16, height: 16, fill: 'black' })}
+        </button>
+        <button onClick={toggleQueue} className="text-white/55 hover:text-white p-1.5">{ICON_QUEUE}</button>
+      </div>
+    </div>
+  );
+};
+
+export default Player;
